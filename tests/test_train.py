@@ -166,8 +166,8 @@ def test_metres_prompt_reproduces_original_and_follows_calibration(tmp_path):
     assert C.prompt_for({'query': 'q'}, 'point') == ('q', None)
 
 
-def make_session(base: Path, name: str, n_layouts: int, absent_every: int = 0) -> Path:
-    d = base / f'{name}_20261023T080000Z'
+def make_session(base: Path, name: str, n_layouts: int, absent_every: int = 0, utc: str = '20261023T080000Z') -> Path:
+    d = base / f'{name}_{utc}'
     (d / 'layouts').mkdir(parents=True)
     write_json(d / 'session.json', {'session': name, 'config': {}})
     write_json(d / 'calibration.json', {'status': 'PASS', 'gates': {'rms_px_value': 0.5}})
@@ -212,13 +212,52 @@ def test_pipeline_check(tmp_path, capsys):
     check = json.loads((run / 'check.json').read_text())
     assert check['status'] == 'PASS' and check['sessions']['S1']['absent_layouts'] == 2
     assert check['sessions']['S3']['min_separation_mm'] == pytest.approx(110.0)
-    assert any('protokol' in w for w in check['warnings'])          # counts differ from 50/10, 10/0, 40/10
+    assert any('protokol' in w for w in check['warnings'])          # counts differ from 50/10, 10/2, 40/10
+    # later steps read the merged datasets: IDs prefixed by the folder, absolute paths, original IDs kept
+    merged = [json.loads(line) for line in (run / 'datasets' / 'S3.jsonl').read_text().splitlines()]
+    assert P.datasets(run)['S3'] == str(run / 'datasets' / 'S3.jsonl') and len(merged) == 6
+    assert merged[0]['sample_id'] == 'S3_20261023T080000Z/S3_L0001_a' and merged[0]['source_sample_id'] == 'S3_L0001_a'
+    assert merged[0]['layout_id'] == 'S3_20261023T080000Z/L0001' and Path(merged[0]['image']).is_absolute()
+    assert Path(merged[0]['image']).exists() and Path(merged[0]['calibration_file']).exists()
+    from eval.metrics import load_dataset
+    assert len(load_dataset([run / 'datasets' / 'S3.jsonl'], 'S3')) == 6
     (s3 / 'layouts' / 'L0002' / 'rgb.png').unlink()
     run2 = tmp_path / 'run2'
     run2.mkdir()
     with pytest.raises(P.PipelineError, match='kontrola vstupu neprošla'):
         P.step_check(args, run2)
     assert any('chybí 1 snímků' in e for e in json.loads(next(run2.glob('check_FAIL_*.json')).read_text())['errors'])
+
+
+def test_pipeline_split_session(tmp_path):
+    """One session in two folders (new calibration in the middle): same sample_id L0001... in both."""
+    from train import pipeline as P
+    data = tmp_path / 'data'
+    a = make_session(data, 'S1', 3, utc='20261023T080000Z')
+    b = make_session(data, 'S1', 2, utc='20261023T120000Z')
+    make_session(data, 'S2', 2)
+    make_session(data, 'S3', 2, utc='20261024T080000Z')
+    run = tmp_path / 'run_auto'
+    run.mkdir()
+    with pytest.raises(P.PipelineError):                    # found automatically -> must be listed explicitly
+        P.step_check(SimpleNamespace(data=str(data), s1=None, s2=None, s3=None), run)
+    fail = json.loads(next(run.glob('check_FAIL_*.json')).read_text())
+    assert any('--s1' in e and 'S1_20261023T120000Z' in e for e in fail['errors'])
+    run = tmp_path / 'run_explicit'
+    run.mkdir()
+    P.step_check(SimpleNamespace(data=str(data), s1=[str(a), str(b)], s2=None, s3=None), run)
+    check = json.loads((run / 'check.json').read_text())
+    assert check['sessions']['S1']['layouts_ok'] == 5 and len(check['sessions']['S1']['dirs']) == 2
+    assert any('spojená ze 2 adresářů' in w for w in check['warnings'])
+    rows = [json.loads(line) for line in (run / 'datasets' / 'S1.jsonl').read_text().splitlines()]
+    assert len(rows) == 10 and len({r['sample_id'] for r in rows}) == 10
+    assert {r['sample_id'] for r in rows if r['source_sample_id'] == 'S1_L0001_a'} == {
+        'S1_20261023T080000Z/S1_L0001_a', 'S1_20261023T120000Z/S1_L0001_a'}
+    sub, layouts = C.subset_rows(rows, 5, 61)               # 5 distinct layouts over both folders
+    assert len(sub) == 10 and len(set(layouts)) == 5
+    with pytest.raises(P.PipelineError):                    # a folder of another session is refused
+        P.step_check(SimpleNamespace(data=str(data), s1=[str(a), str(data / 'S2_20261023T080000Z')], s2=None,
+                                     s3=None), tmp_path / 'run_bad')
 
 
 def fake_reading(success, median, valid=1.0, latency=None):

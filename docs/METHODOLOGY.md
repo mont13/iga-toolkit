@@ -84,10 +84,24 @@ then it moves out of the camera view (HOME) and the camera takes the image. Rule
 | Session | Layouts | Of them with an absent object | Purpose |
 |---|---:|---:|---|
 | S1 | 50 | 10 | training (subsets of 10, 20 and 40 layouts) |
-| S2 | 10 | 0 | choice of epochs, learning rate and detector threshold |
+| S2 | 10 | 2 | choice of epochs, learning rate and detector threshold |
 | S3 | 40 | 10 | test: another day or other light, camera removed, mounted again and recalibrated |
 
+*Change of 9 October 2026 (before any data were collected):* S2 has 2 layouts with an absent object
+instead of 0. Without them the detector threshold cannot be chosen on S2: the presence accuracy on S2 is
+the same for every threshold, the lowest threshold always wins and the detector then accepts every absent
+object on S3. This was found in a test run of the whole path on synthetic data.
+
 Commands: `collect/scene_maker.py --session S1|S2|S3` (`--plan-only` checks the plan without the robot).
+
+**A session in several folders.** If the camera moves during a session, the collection stops and continues
+after a new calibration in a new session folder (for example `S1_<UTC 1>` and `S1_<UTC 2>`), each with its
+own `calibration.json` and `dataset.jsonl`. For fine-tuning and evaluation the folders of one session are
+listed explicitly, one option per folder (`train/pipeline.py --s1 <folder 1> --s1 <folder 2>`, the same for
+`--s2` and `--s3`); several folders of one session found automatically are an error, so a person decides
+what belongs to the session. The rows are merged; `sample_id` and `layout_id` get the folder name as a
+prefix (`<folder>/<id>`) and the original values stay in `source_sample_id`, `source_layout_id` and
+`source_dir`. The `dataset.jsonl` files themselves are not changed.
 
 **Fallback when the gripper cannot be commanded from the PC.** The operator places the objects on outlines
 that the program shows in the camera image, and the robot measures each object by touching the centre of
@@ -151,7 +165,8 @@ fine-tuning on 10 layouts does not help, that is a result and stays in the curve
 ## 8. Robot approach
 
 * The cohort is frozen before the first motion (`robot/approach.py plan`): one random present object per
-  S3 layout, 20-30 cases.
+  S3 layout, 20-30 cases. Answers produced by `train/pipeline.py` carry the original id of the session
+  dataset in `source_sample_id`; the approach works with these original ids.
 * The target lies 10 cm above the top face of the object. Speed at most 0.1 m/s; every motion is
   confirmed by the operator. The trajectory is recorded over RTDE.
 * An invalid answer or `present: false` is not executed and stays in the denominator.

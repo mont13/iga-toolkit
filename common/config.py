@@ -119,7 +119,7 @@ DEFAULTS: dict[str, Any] = {
     },
     'sessions': {
         'S1': {'layouts': 50, 'absent': 10},
-        'S2': {'layouts': 10, 'absent': 0},
+        'S2': {'layouts': 10, 'absent': 2},   # 9 Oct 2026: absent objects in S2 so the zero-shot threshold can be chosen there
         'S3': {'layouts': 40, 'absent': 10},
     },
     'camera': {

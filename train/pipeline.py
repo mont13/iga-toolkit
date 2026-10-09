@@ -4,9 +4,14 @@
   python train/pipeline.py --data <DATA> --run <RUN> [--steps all]
 
 DATA = folder with the session folders S1_<UTC>, S2_<UTC>, S3_<UTC> written by collect/scene_maker.py, each
-with dataset.jsonl from collect/make_labels.py (or give --s1/--s2/--s3 explicitly).
+with dataset.jsonl from collect/make_labels.py (or give --s1/--s2/--s3 explicitly). A session split into
+several folders (e.g. a new calibration in the middle of collection) is given explicitly, one option per
+folder: --s1 <folder 1> --s1 <folder 2>. Its rows are merged; sample_id and layout_id get the folder name
+as prefix ("<folder>/<id>"), so they stay unique. Several folders of one session found automatically in
+DATA are an error (move superseded ones to old/ or list the right ones explicitly).
 Steps (each one a separate process, log in <RUN>/logs/, finished steps are skipped, nothing is overwritten):
-  check            input check -> <RUN>/check.json (stops on errors)
+  check            input check -> <RUN>/check.json and the merged, prefixed datasets <RUN>/datasets/S1|S2|S3.jsonl
+                   used by all later steps (stops on errors)
   owlv2-threshold  OWLv2 scores on S2, threshold chosen on S2 -> <RUN>/owlv2/threshold.json
   select           epochs + learning rate chosen once on S2 -> <RUN>/selection/selection.json
   train            LoRA sizes x seeds -> <RUN>/adapters/n<N>_s<seed>/adapter
@@ -36,11 +41,11 @@ import sys
 import time
 from pathlib import Path
 
-from common.util import append_jsonl, read_json, read_jsonl, sha256_file, stamp, utc_now, write_json
+from common.util import append_jsonl, read_json, read_jsonl, sha256_file, stamp, utc_now, write_json, write_jsonl
 
 ROOT = Path(__file__).resolve().parents[1]
 STEPS = ('check', 'owlv2-threshold', 'select', 'train', 'predict', 'latency', 'evaluate', 'report')
-PROTOCOL_COUNTS = {'S1': (50, 10), 'S2': (10, 0), 'S3': (40, 10)}
+PROTOCOL_COUNTS = {'S1': (50, 10), 'S2': (10, 2), 'S3': (40, 10)}     # docs/PROTOKOL.md (S2: change of 9 Oct 2026)
 ROW_FIELDS = ('sample_id', 'session', 'layout_id', 'object_id', 'object_name', 'query', 'present', 'image',
               'image_size', 'calibration_file', 'center_plane', 'answer')
 PRESENT_FIELDS = ('point_px', 'gt_robot_xyz_m')
@@ -51,19 +56,34 @@ class PipelineError(RuntimeError):
 
 
 # --------------------------------------------------------------------------- check
-def find_sessions(args) -> dict[str, list[Path]]:
+def find_sessions(args) -> dict[str, tuple[list[Path], bool]]:
+    """session -> (folders, given explicitly)."""
     data = Path(args.data).resolve() if args.data else None
     out = {}
     for name in ('S1', 'S2', 'S3'):
         given = getattr(args, name.lower()) or []
         if given:
-            dirs = [Path(d).resolve() for d in given]
+            out[name] = ([Path(d).resolve() for d in given], True)
         elif data is not None:
-            dirs = sorted(p for p in data.glob(f'{name}_*') if p.is_dir())
+            out[name] = (sorted(p for p in data.glob(f'{name}_*') if p.is_dir()), False)
         else:
-            dirs = []
-        out[name] = dirs
+            out[name] = ([], False)
     return out
+
+
+def aggregate(infos: list[dict]) -> dict:
+    """Counts of one session over its folders."""
+    tokens = {}
+    for i in infos:
+        tokens.update(i.get('visual_tokens') or {})
+    seps = [i['min_separation_mm'] for i in infos if i.get('min_separation_mm') is not None]
+    return {'layouts_ok': sum(i.get('layouts_ok', 0) for i in infos),
+            'absent_layouts': sum(i.get('absent_layouts', 0) for i in infos),
+            'rows': sum(i.get('rows', 0) for i in infos),
+            'image_sizes': sorted({tuple(s) for i in infos for s in i.get('image_sizes', [])}),
+            'min_separation_mm': min(seps) if seps else None,
+            'calibration_sha256': sorted({i['calibration_sha256'] for i in infos if i.get('calibration_sha256')}),
+            'visual_tokens': tokens, 'dirs': infos}
 
 
 def check_session(name: str, d: Path, errors: list, warnings: list) -> dict:
@@ -164,34 +184,58 @@ def check_session(name: str, d: Path, errors: list, warnings: list) -> dict:
 
 
 def step_check(args, run: Path) -> None:
+    from train.common import namespaced_rows
     sessions = find_sessions(args)
     errors, warnings, out = [], [], {'created_utc': utc_now(), 'sessions': {}}
-    for name, dirs in sessions.items():
-        if len(dirs) != 1:
-            errors.append(f'{name}: očekávám právě jeden adresář relace, nalezeno {len(dirs)} '
-                          f'({[str(d) for d in dirs]}); zadej ho přes --{name.lower()}')
+    for name, (dirs, explicit) in sessions.items():
+        flag = f'--{name.lower()}'
+        if not dirs:
+            errors.append(f'{name}: nenalezen adresář relace {name}_<UTC> v {args.data}; zadej ho přes {flag}')
             continue
-        out['sessions'][name] = check_session(name, dirs[0], errors, warnings)
-    ids = {}
-    for name, dirs in sessions.items():
-        for d in dirs:
-            if (d / 'dataset.jsonl').exists():
-                for r in read_jsonl(d / 'dataset.jsonl'):
-                    if r.get('sample_id') in ids:
-                        errors.append(f'duplicitní sample_id {r["sample_id"]} ({ids[r["sample_id"]]} a {d})')
-                    ids[r.get('sample_id')] = str(d)
+        if len(dirs) > 1 and not explicit:
+            errors.append(f'{name}: nalezeno {len(dirs)} adresářů relace ({", ".join(d.name for d in dirs)}). Patří-li '
+                          f'všechny k relaci {name} (např. nová kalibrace uprostřed sběru), zadej je výslovně: '
+                          + ' '.join(f'{flag} {d}' for d in dirs) + ' (spojí se, sample_id a layout_id dostanou '
+                          'předponu adresáře). Nepotřebné adresáře přesuň do old/ mimo DATA.')
+            continue
+        if len({d.name for d in dirs}) != len(dirs):
+            errors.append(f'{name}: dva zadané adresáře mají stejné jméno ({[str(d) for d in dirs]})')
+            continue
+        bad = [d for d in dirs if not d.name.startswith(name + '_')]
+        if bad:
+            errors.append(f'{name}: adresář {bad[0]} nepatří k relaci {name} (jméno musí začínat {name}_)')
+            continue
+        out['sessions'][name] = aggregate([check_session(name, d, errors, warnings) for d in dirs])
+        if len(dirs) > 1:
+            warnings.append(f'{name}: relace spojená ze {len(dirs)} adresářů ({", ".join(d.name for d in dirs)}); '
+                            'sample_id a layout_id mají předponu adresáře')
     s = out['sessions']
     for name, (n, absent) in PROTOCOL_COUNTS.items():
-        if name in s and 'layouts_ok' in s[name]:
-            if (s[name]['layouts_ok'], s[name]['absent_layouts']) != (n, absent):
-                warnings.append(f'{name}: {s[name]["layouts_ok"]} rozmístění, z toho {s[name]["absent_layouts"]} '
-                                f's nepřítomným předmětem (protokol: {n} a {absent})')
-    if all(k in s and 'image_sizes' in s[k] for k in ('S1', 'S2', 'S3')):
+        if name in s and (s[name]['layouts_ok'], s[name]['absent_layouts']) != (n, absent):
+            warnings.append(f'{name}: {s[name]["layouts_ok"]} rozmístění, z toho {s[name]["absent_layouts"]} '
+                            f's nepřítomným předmětem (protokol: {n} a {absent})')
+    if all(k in s for k in ('S1', 'S2', 'S3')):
         if len({tuple(map(tuple, s[k]['image_sizes'])) for k in ('S1', 'S2', 'S3')}) != 1:
             warnings.append('relace mají různá rozlišení snímků')
-        if s['S1'].get('calibration_sha256') == s['S3'].get('calibration_sha256'):
+        if set(s['S1']['calibration_sha256']) & set(s['S3']['calibration_sha256']):
             warnings.append('S3 má stejnou kalibraci jako S1 (plán: test jiný den, kamera znovu postavená a kalibrovaná)')
+    merged = {}
+    if not errors:
+        for name, (dirs, _) in sessions.items():
+            merged[name] = [row for d in dirs for row in namespaced_rows(d)]
+            ids = [r['sample_id'] for r in merged[name]]
+            if len(ids) != len(set(ids)):
+                errors.append(f'{name}: duplicitní sample_id uvnitř jednoho adresáře')
     out.update(errors=errors, warnings=warnings, status='PASS' if not errors else 'FAIL')
+    if not errors:
+        target_dir = run / 'datasets'
+        target_dir.mkdir(parents=True, exist_ok=True)
+        for name, rows in merged.items():
+            path = target_dir / f'{name}.jsonl'
+            if path.exists():
+                raise PipelineError(f'{path} už existuje bez check.json - přesuň ho do old/ nebo zvol nový --run')
+            write_jsonl(path, rows)
+            s[name].update(dataset=str(path), dataset_sha256=sha256_file(path), merged_rows=len(rows))
     target = run / ('check.json' if not errors else f'check_FAIL_{stamp()}.json')
     write_json(target, out)
     for w in warnings:
@@ -201,14 +245,16 @@ def step_check(args, run: Path) -> None:
     if errors:
         raise PipelineError(f'kontrola vstupu neprošla ({len(errors)} chyb), viz {target}')
     for name, info in s.items():
+        sep = '–' if info['min_separation_mm'] is None else f'{info["min_separation_mm"]:.1f} mm'
         print(f'{name}: {info["layouts_ok"]} rozmístění ({info["absent_layouts"]} s nepřítomným), {info["rows"]} dotazů, '
-              f'snímky {info["image_sizes"]}, min. rozestup {info["min_separation_mm"]:.1f} mm')
+              f'snímky {info["image_sizes"]}, min. rozestup {sep}, adresáře {[i["dir"] for i in info["dirs"]]}')
 
 
 # --------------------------------------------------------------------------- helpers
 def datasets(run: Path) -> dict[str, str]:
+    """Merged, prefixed datasets written by the check step (used by every later step)."""
     check = read_json(run / 'check.json')
-    return {name: str(Path(info['dir']) / 'dataset.jsonl') for name, info in check['sessions'].items()}
+    return {name: info['dataset'] for name, info in check['sessions'].items()}
 
 
 def model_args(args) -> list[str]:
@@ -428,9 +474,10 @@ def main(argv=None) -> int:
             t0 = time.time()
             if step == 'check':
                 if (run / 'check.json').exists():
-                    before = {k: v['dir'] for k, v in read_json(run / 'check.json')['sessions'].items()}
-                    now = {k: [str(d) for d in v] for k, v in find_sessions(args).items()}
-                    if any(now[k] and now[k] != [before.get(k)] for k in now):
+                    before = {k: sorted(i['dir'] for i in v['dirs'])
+                              for k, v in read_json(run / 'check.json')['sessions'].items()}
+                    now = {k: sorted(str(d) for d in dirs) for k, (dirs, _) in find_sessions(args).items()}
+                    if any(now[k] and now[k] != before.get(k) for k in now):
                         raise PipelineError(f'{run} už má check.json pro jiná data ({before}); zvol nový --run')
                     print('check: hotovo dříve, přeskočeno')
                 else:

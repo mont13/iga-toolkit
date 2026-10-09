@@ -85,7 +85,8 @@ def main(argv=None) -> int:
             for i, row in enumerate(rows, 1):
                 text, system = prompt_for(row, args.prompt, ctx)
                 res = qwen.answer(model, processor, torch, row, text, system, args.device)
-                fh.write(json.dumps({'sample_id': row['sample_id'], 'method': args.method, 'raw_text': res['raw_text'],
+                fh.write(json.dumps({'sample_id': row['sample_id'], 'source_sample_id': row.get('source_sample_id'),
+                                     'method': args.method, 'raw_text': res['raw_text'],
                                      'latency_s': res['latency_s'], 'generation_s': res['generation_s'],
                                      'generated_tokens': res['generated_tokens'], 'prompt_tokens': res['prompt_tokens'],
                                      'prompt_kind': args.prompt, 'adapter': args.adapter}, ensure_ascii=False) + '\n')

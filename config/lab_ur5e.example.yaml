@@ -100,7 +100,7 @@ sampling:
 
 sessions:                               # fixed counts of the protocol (docs/METHODOLOGY.md)
   S1: {layouts: 50, absent: 10}
-  S2: {layouts: 10, absent: 0}
+  S2: {layouts: 10, absent: 2}          # change of 9 Oct 2026: the zero-shot detector threshold is chosen on S2
   S3: {layouts: 40, absent: 10}
 
 camera:

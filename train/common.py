@@ -64,6 +64,30 @@ def load_rows(paths, session: str | None = None) -> list[dict]:
     return rows
 
 
+NAMESPACE_SEP = '/'
+
+
+def namespaced_rows(session_dir) -> list[dict]:
+    """Rows of <session_dir>/dataset.jsonl with sample_id and layout_id prefixed by the directory name
+    ('<directory>/<id>'), so IDs stay unique when one session is split into several directories (e.g. a new
+    calibration in the middle of collection: S1_<UTC1>/S1_L0001_obj1 and S1_<UTC2>/S1_L0001_obj1).
+    Relative paths become absolute; the original values are kept in source_sample_id, source_layout_id and
+    source_dir. The dataset.jsonl written by collect/make_labels.py is not changed."""
+    from common.util import read_jsonl
+    d = Path(session_dir).resolve()
+    out = []
+    for r in read_jsonl(d / 'dataset.jsonl'):
+        r = dict(r)
+        r.update(source_dir=str(d), source_sample_id=r['sample_id'], source_layout_id=r.get('layout_id'),
+                 sample_id=f'{d.name}{NAMESPACE_SEP}{r["sample_id"]}',
+                 layout_id=f'{d.name}{NAMESPACE_SEP}{r.get("layout_id")}')
+        for key in ('image', 'depth_image', 'calibration_file'):
+            if r.get(key) and not Path(r[key]).is_absolute():
+                r[key] = str((d / r[key]).resolve())
+        out.append(r)
+    return out
+
+
 def is_test_row(row: dict) -> bool:
     return str(row.get('session', '')).upper().startswith(TEST_PREFIX)
 

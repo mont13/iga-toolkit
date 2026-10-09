@@ -171,6 +171,22 @@ def test_schedule_counts(planning):
     assert abs(occl - round(0.33 * 40)) <= 1
 
 
+def test_session_counts_s2_has_absent(planning):
+    """Protocol change of 9 Oct 2026: S2 10 layouts with 2 absent (threshold of the zero-shot detector on S2)."""
+    import yaml
+    from collect.planner import schedule
+    from common.config import DEFAULTS
+    cfg, ctx = planning
+    expected = {'S1': {'layouts': 50, 'absent': 10}, 'S2': {'layouts': 10, 'absent': 2},
+                'S3': {'layouts': 40, 'absent': 10}}
+    assert DEFAULTS['sessions'] == expected
+    lab = yaml.safe_load((Path(__file__).resolve().parents[1] / 'config' / 'lab_ur5e.example.yaml').read_text())
+    assert lab['sessions'] == expected
+    sch = schedule(cfg, 10, 2, 7, ctx.order_ids)
+    assert sum(e['condition'] == 'absent' for e in sch) == 2
+    assert all(e['condition'] != 'absent' for e in sch[:2])
+
+
 def test_planner_invariants(planning):
     from dataclasses import asdict
     from collect.planner import Placement, plan_layout, schedule

@@ -93,7 +93,8 @@ Test set S3: 24 queries in 8 layouts; method owlv2_zero_shot (no training), thre
 
 Results are written to `runs/demo/test/eval/` (`summary.json`, `table.md` with Czech column names,
 `rows.jsonl`). The synthetic layouts always contain all three objects on a flat background, so the
-demo exercises the software path only; presence detection and occlusion are not tested by it.
+demo exercises the software path only; presence detection and occlusion are not tested by it (and the
+threshold chosen on S2 is simply the lowest one of the grid).
 Use `--test-layouts` / `--val-layouts` to change the size.
 
 ## Tests
@@ -102,14 +103,14 @@ Use `--test-layouts` / `--val-layouts` to change the size.
 python -m pytest -q
 ```
 
-119 tests, about a minute, no robot, camera or GPU: geometry, configuration limits, URScript, the
+About 120 tests, about a minute, no robot, camera or GPU: geometry, configuration limits, URScript, the
 robot protocol against a fake controller, planner invariants, the whole chain on a mock robot with
 virtual objects (including a dropped object and a moved camera), the evaluator, the fine-tuning code
-without a model, and point-to-metre conversion on renders of the project renderer. Result in a fresh
-environment set up as above: 116 passed, 2 skipped, 1 expected failure. The expected failure documents
-a finding (see [Verification](#verification)); one test is skipped because it needs URSim run logs that
-are not part of this repository, one because it needs matplotlib (installed with
-`train/requirements-train.txt`).
+without a model (including a session split into two folders), and point-to-metre conversion on renders
+of the project renderer. In a fresh environment set up as above all tests pass except two skipped tests
+and one expected failure. The expected failure documents a finding (see [Verification](#verification));
+one test is skipped because it needs URSim run logs that are not part of this repository, one because it
+needs matplotlib (installed with `train/requirements-train.txt`).
 
 ## Using it in a lab
 
@@ -173,6 +174,8 @@ python eval/evaluate.py --dataset data/S3_<ts>/dataset.jsonl --predictions answe
 # fine-tuning + evaluation of all compared methods (GPU server, >= 16 GB free VRAM; S3 is opened only
 # after the OWLv2 threshold, the epochs/learning rate and all adapters were chosen/trained on S1/S2)
 python train/pipeline.py --data <folder with S1_*, S2_*, S3_*> --run <new run folder> --hf-home <model cache>
+#    a session collected in two folders (new calibration in the middle) is listed explicitly:
+#    ... --s1 <data>/S1_<UTC 1> --s1 <data>/S1_<UTC 2>          (see "Fine-tuning" below)
 
 # 5. approach from saved model answers on a test session; the cohort is frozen first
 python robot/approach.py plan --dataset data/S3_<ts>/dataset.jsonl --out-dir data/approach_plan \
@@ -191,6 +194,25 @@ python eval/evaluate_iga_inspection_trials.py --protocol data/approach_plan/prot
 
 Stop keys during any motion: `q`, `Esc` or space (stops the robot program). This software stop does
 **not** replace the emergency stop button, which a person holds during the whole run.
+
+### Fine-tuning (`train/`)
+
+`train/pipeline.py` runs the steps in a fixed order, each as a separate process, resumable, nothing is
+overwritten: input check -> OWLv2 threshold on S2 -> epochs and learning rate chosen once on S2 -> LoRA
+adapters (10, 20 and 40 layouts of S1, seeds 61, 62, 63) -> S3 is opened: answers of all compared methods
+-> response time (separate process, warm-up, 100 queries) -> `eval/evaluate.py` -> table and curve. It needs
+a CUDA GPU with at least 16 GB free memory and the pinned environment of `train/requirements-train.txt`.
+
+A session collected in several folders (for example after a new calibration in the middle of the
+collection) is listed explicitly, one option per folder: `--s1 <folder 1> --s1 <folder 2>` (the same for
+`--s2` and `--s3`). The check step merges the rows into `<run>/datasets/S1.jsonl`, `S2.jsonl`, `S3.jsonl`,
+which all later steps read; `sample_id` and `layout_id` get the folder name as a prefix and the original
+values stay in `source_sample_id`, `source_layout_id` and `source_dir`. Several folders of one session
+found automatically are an error with the command to use. The answers carry `source_sample_id`; the robot
+approach on the original session dataset needs that original id.
+
+`python tests/train_smoke.py --data <folder with S1_*, S2_*, S3_*> --run <new folder> --hf-home <cache>` runs
+the whole path on CPU with a tiny random Qwen2.5-VL (a code test; the numbers mean nothing).
 
 ### URSim
 
@@ -232,6 +254,10 @@ What was run by the authors before this release (run logs are not part of the re
   the check points failed in 1 of 20 repetitions (2.12 mm). **Finding:** with 0.5 px click accuracy
   this gate rejects about 5 % of good calibrations (about 1.4 mm per pixel in the oblique view); the
   gate was kept as declared and the test is marked as an expected failure. Click with the zoom window.
+* **Fine-tuning code** (`train/`): unit tests without a model, including a session split into two folders;
+  the whole path (check, OWLv2 threshold, selection, training, answers, response time, evaluation,
+  report) with a tiny random Qwen2.5-VL on CPU (`tests/train_smoke.py`) on a small synthetic dataset in
+  the lab format; S3 was opened only after the selection. Not yet run with the real model on a GPU.
 * **URSim** (isolated container, e-Series image with the UR3 model, PolyScope 5.22.2):
   * calibration + 5 autonomous layouts (insertion with centering, normal, absent object, occlusion):
     calibration RMS 0.25 px, check points 0.05 and 0.31 mm; 164 motions, 152 linear (at most 0.200 m/s)
@@ -266,10 +292,9 @@ What was run by the authors before this release (run logs are not part of the re
   accuracy (see Verification).
 * In the fallback mode (objects placed by hand) the robot approach cannot be run, because rebuilding a
   stored layout needs the gripper.
-* `train/` is included in its current development state. Its tests run without a model;
-  `tests/train_smoke.py` exercises the whole pipeline with a tiny random model (needs torch,
-  transformers and peft) and was not run as part of this release check. No fine-tuning results on real
-  data are part of this release.
+* The fine-tuning path (`train/`) has been run end to end only with a tiny random Qwen2.5-VL model on CPU
+  (`tests/train_smoke.py`); it has not yet been run with the real model on a GPU, so no fine-tuning results
+  are part of this release.
 * The synthetic renderer draws three fixed objects (red sphere, blue cube, green cylinder) on a flat
   background; the renders of the original experiments used private room photographs that are not
   included.

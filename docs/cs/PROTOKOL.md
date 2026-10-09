@@ -9,8 +9,10 @@ Verze 1, 9. 10. 2026, napsaný před sběrem dat. Vychází z plánu, oddíl 4. 
 | Relace | Rozmístění | Z toho nepřítomný předmět | Účel |
 |---|---:|---:|---|
 | S1 | 50 | 10 | učení (podmnožiny 10, 20, 40 rozmístění) |
-| S2 | 10 | 0 | výběr epoch, rychlosti učení a prahu detektoru |
+| S2 | 10 | 2 | výběr epoch, rychlosti učení a prahu detektoru |
 | S3 | 40 | 10 | test, jiný den nebo jiné světlo, kamera znovu postavená a znovu kalibrovaná |
+
+*Změna 9. 10. 2026 (před sběrem dat):* S2 má 2 rozmístění s nepřítomným předmětem místo 0. Bez nich se práh detektoru bez učení na S2 vybrat nedá: přesnost přítomnosti je na S2 pro každý práh stejná, vyjde vždy nejnižší práh a detektor na S3 přijme každý nepřítomný předmět. Zjištěno při zkušebním běhu celé cesty na syntetických datech.
 
 Místa jsou náhodná, nejméně 100 mm od sebe a 60 mm od okraje pracovního prostoru. Odstup platí i v každém mezikroku přesunů, tedy vůči předmětům, které se ještě nepřesunuly. U krabiček je natočení náhodné. Asi třetina rozmístění (bez nepřítomných) je se záměrným zákrytem: jeden předmět zakrývá 15–60 % plochy druhého (odhad ze siluet). Když to geometrie kamery nedovolí, rozmístění se zapíše jako běžné s poznámkou. Rozvrh podmínek se vylosuje před sběrem (`plan.json`, seed v konfiguraci). Přenos probíhá rychlostí do 0,25 m/s, i u kloubových pohybů. Spodek neseného předmětu je nejméně 100 mm nad nejvyšším stojícím předmětem. Každých 10 rozmístění a po každém zotavení se předměty vycentrují dvěma úchopy otočenými o 90°. Když centrování na místě blokují sousedé, odloží se na další rozmístění a zapíše do `meta.json`.
 
