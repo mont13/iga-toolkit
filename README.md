@@ -77,13 +77,15 @@ python examples/synthetic_demo.py --out runs/demo
 The script renders 4 validation layouts (session S2) and 8 test layouts (session S3) with the project
 renderer, runs the zero-shot detector OWLv2 without any training, chooses its score threshold on S2,
 answers on S3 and evaluates the answers. The first run downloads the OWLv2 weights (about 0.6 GB) into
-the Hugging Face cache. Example output (24-core CPU; times depend on the machine):
+the Hugging Face cache. In a fresh virtual environment on a 24-core Linux PC the installation took
+about 1.5 minutes and the demo about 2.7 minutes including the download. Output of that run (the times
+depend on the machine, the other numbers should not):
 
 ```text
 == result (synthetic software check, not a measurement)
 Test set S3: 24 queries in 8 layouts; method owlv2_zero_shot (no training), threshold 0.01 chosen on S2.
   validity of the answer (strict JSON):  100.0 %
-  response time (median / p95):          3.64 s / 3.71 s
+  response time (median / p95):          4.23 s / 5.39 s
   position error (median / p90):         0.9 mm / 19.9 mm
   success within 10 mm:                  66.7 %  (95 % CI over layouts 66.7 % - 66.7 %)
   success within 5 / 20 mm:              66.7 % / 87.5 %
@@ -100,12 +102,14 @@ Use `--test-layouts` / `--val-layouts` to change the size.
 python -m pytest -q
 ```
 
-About 120 tests, 1 to 2 minutes, no robot, camera or GPU: geometry, configuration limits, URScript, the
+119 tests, about a minute, no robot, camera or GPU: geometry, configuration limits, URScript, the
 robot protocol against a fake controller, planner invariants, the whole chain on a mock robot with
 virtual objects (including a dropped object and a moved camera), the evaluator, the fine-tuning code
-without a model, and point-to-metre conversion on renders of the project renderer. One test is an
-expected failure that documents a finding (see [Verification](#verification)); one test is skipped
-because it needs URSim run logs that are not part of this repository.
+without a model, and point-to-metre conversion on renders of the project renderer. Result in a fresh
+environment set up as above: 116 passed, 2 skipped, 1 expected failure. The expected failure documents
+a finding (see [Verification](#verification)); one test is skipped because it needs URSim run logs that
+are not part of this repository, one because it needs matplotlib (installed with
+`train/requirements-train.txt`).
 
 ## Using it in a lab
 
