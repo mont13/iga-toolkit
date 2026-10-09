@@ -208,10 +208,9 @@ collection) is listed explicitly, one option per folder: `--s1 <folder 1> --s1 <
 `--s2` and `--s3`). The check step merges the rows into `<run>/datasets/S1.jsonl`, `S2.jsonl`, `S3.jsonl`,
 which all later steps read; `sample_id` and `layout_id` get the folder name as a prefix and the original
 values stay in `source_sample_id`, `source_layout_id` and `source_dir`. Several folders of one session
-found automatically are an error with the command to use. The answers of the Qwen methods
-(`train/predict.py`) also carry `source_sample_id`; the answers of the zero-shot detector
-(`eval/zero_shot.py`) keep only the prefixed `sample_id`, where the original id follows `<folder>/`. The
-robot approach on the original session dataset needs the original id.
+found automatically are an error with the command to use. All answers (Qwen methods from
+`train/predict.py`, zero-shot detector from `eval/zero_shot.py`) also carry `source_sample_id`; the robot
+approach on the original session dataset needs this original id.
 
 `python tests/train_smoke.py --data <folder with S1_*, S2_*, S3_*> --run <new folder> --hf-home <cache>` runs
 the whole path on CPU with a tiny random Qwen2.5-VL (a code test; the numbers mean nothing).

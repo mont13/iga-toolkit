@@ -165,9 +165,8 @@ fine-tuning on 10 layouts does not help, that is a result and stays in the curve
 ## 8. Robot approach
 
 * The cohort is frozen before the first motion (`robot/approach.py plan`): one random present object per
-  S3 layout, 20-30 cases. The approach works with the original ids of the session dataset: answers of
-  the Qwen methods produced by `train/pipeline.py` carry them in `source_sample_id`, answers of the
-  zero-shot detector only in the prefixed `sample_id` (after `<folder>/`).
+  S3 layout, 20-30 cases. The approach works with the original ids of the session dataset; all answers
+  produced by `train/pipeline.py` carry them in `source_sample_id`.
 * The target lies 10 cm above the top face of the object. Speed at most 0.1 m/s; every motion is
   confirmed by the operator. The trajectory is recorded over RTDE.
 * An invalid answer or `present: false` is not executed and stays in the denominator.

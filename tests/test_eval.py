@@ -294,6 +294,21 @@ def test_zero_shot_predict_rows_logic():
         assert parse_point_answer(o['raw_text'], 'strict').ok
 
 
+def test_zero_shot_predictions_carry_source_sample_id():
+    """Same record shape as train/predict.py: sample_id, source_sample_id, method, raw_text, latency_s, ...
+    (train/pipeline.py prefixes sample_id with the session folder; the original ID is needed by robot/approach.py)."""
+    rows = [{'sample_id': f'S3_20261023T080000Z/S3_L0001_{oid}', 'source_sample_id': f'S3_L0001_{oid}',
+             'object_id': oid, 'object_name': NAMES[oid], 'image': '/data/S3_20261023T080000Z/layouts/L0001/rgb.png',
+             '_dataset_dir': '/run/datasets', 'present': True} for oid in ('box', 'can')]
+    out = Z.predict_rows(rows, FakeDetector(), 0.1, 'owlv2_zero_shot', load_image=lambda p: str(p))
+    assert [o['source_sample_id'] for o in out] == ['S3_L0001_box', 'S3_L0001_can']
+    assert [o['sample_id'] for o in out] == [r['sample_id'] for r in rows]
+    assert list(out[0])[:5] == ['sample_id', 'source_sample_id', 'method', 'raw_text', 'latency_s']
+    raw = [dict(rows[0], sample_id='S3_L0001_box')]
+    del raw[0]['source_sample_id']                                # dataset.jsonl of one session: field is None
+    assert Z.predict_rows(raw, FakeDetector(), 0.1, 'x', load_image=lambda p: str(p))[0]['source_sample_id'] is None
+
+
 def test_select_threshold_rule():
     pairs = [(0.9, True), (0.2, False), (0.15, True), (None, False), (0.5, False)]
     result = Z.select_threshold(pairs)

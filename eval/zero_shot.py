@@ -224,7 +224,7 @@ def predict_rows(rows: list[dict], detector: Detector, threshold: float, method:
         row, score, box = item['row'], item['score'], item['box']
         answer = answer_for(row, score, box, threshold)
         out.append({
-            'sample_id': row['sample_id'], 'method': method,
+            'sample_id': row['sample_id'], 'source_sample_id': row.get('source_sample_id'), 'method': method,
             'raw_text': json.dumps(answer, separators=(',', ':')),
             'latency_s': item['latency_s'], 'score': score,
             'box_xyxy': [round(v - PIXEL_SHIFT, 2) for v in box] if box is not None else None,
