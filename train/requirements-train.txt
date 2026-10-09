@@ -1,0 +1,20 @@
+# Fine-tuning and inference (train/) on the GPU server, Python 3.10+.
+# Same versions as the synthetic experiment of 4 Oct 2026 (torch 2.7.1+cu128, transformers 4.57.6, peft 0.18.0).
+# Install torch + torchvision with CUDA first (the Qwen2.5-VL processor of transformers 4.57.6 needs torchvision):
+#   pip install torch==2.7.1 torchvision==0.22.1 --index-url https://download.pytorch.org/whl/cu128
+# then: pip install -r train/requirements-train.txt   (the pins below keep the CUDA build installed above)
+torch==2.7.1
+torchvision==0.22.1
+transformers==4.57.6
+peft==0.18.0
+accelerate==1.12.0
+huggingface-hub==0.36.0
+tokenizers==0.22.2
+safetensors==0.6.2
+Pillow==11.3.0
+numpy==2.2.6
+opencv-python-headless==4.11.0.86
+scipy==1.15.3
+pyyaml==6.0.2
+matplotlib==3.10.3
+pytest==8.4.1

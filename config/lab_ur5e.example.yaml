@@ -1,0 +1,123 @@
+# iga-toolkit - example configuration for a lab day (UR5e with Robotiq 2F-140, OAK-D SR PoE camera).
+# Copy to config/lab.yaml (ignored by git) and fill in everything marked FILL IN. Empty (null) values are
+# intentional: the programs refuse any motion until they are filled (no guessed coordinates).
+# Units: metres, radians. Coordinates in the robot BASE frame, as the pendant shows them in Move/Base
+# (the pendant shows millimetres, write metres here).
+
+session_root: data                      # sessions are stored here (relative to the iga-toolkit directory)
+
+robot:
+  transport: socket
+  host: null                            # FILL IN: IP address of the UR controller
+  model: UR5e                           # CONFIRM on site (written to the logs)
+  serial: null                          # FILL IN: python robot/check_robot.py status shows "get serial number"
+  require_remote_control: true          # the pendant must be in Remote Control mode (otherwise scripts are refused)
+  home_q_rad: null                      # FILL IN: home pose OUTSIDE the camera view; jog there on the pendant and run
+                                        #   python robot/check_robot.py pose --config config/lab.yaml
+  ready_q_rad: null                     # FILL IN the same way: pose ABOVE THE CENTRE of the workspace, tool pointing
+                                        #   down, about 15-20 cm above the tallest object (start of linear moves)
+  kinematics: UR5e                      # model used to check joint moves (UR5e / UR3e / UR10e ...)
+  tool_down_rotvec: [3.14159265, 0.0, 0.0]   # tool pointing down (check: pendant Move, rx ry rz for "down")
+  yaw_limits_deg: [-90, 90]
+  registers: {token: 44, gripper: 45, aux: 46}   # RTDE output int registers (24-47); no other program may use them
+
+tcp:
+  pointer_expected_m: null              # FILL IN after measuring the pointer with the 4-point method on the pendant: [x, y, z] (m)
+  gripper_expected_m: null              # FILL IN: TCP of the gripper from the pendant: [x, y, z] (m)
+  tolerance_m: 0.001                    # the active TCP must match within 1 mm
+
+table:
+  z_m: null                             # leave empty: measured with the pointer (calib/pointer_calibration.py table)
+
+workspace:                              # rectangle on the table where the robot places objects (about 300 x 400 mm)
+  x_m: null                             # FILL IN [x_min, x_max]
+  y_m: null                             # FILL IN [y_min, y_max]
+  edge_margin_m: 0.06                   # object centres at least 60 mm from the edge
+
+safety:
+  motion_box_m:                         # FILL IN: box the TCP never leaves (contains the workspace, the parking
+    x: null                             #   place and the path above the table; not the camera tripod)
+    y: null
+    z: null                             # [z_min, z_max]; z_min = table height - 0.01
+  min_tcp_above_table_m: 0.015          # TCP never lower than 15 mm above the table
+
+motion:
+  speed_mps: 0.20                       # transfer (the plan limit of 0.25 m/s is hard-coded)
+  speed_near_mps: 0.05                  # last 30 mm near the table
+  joint_speed_rad_s: 0.20               # joint moves HOME <-> above the table
+  max_reach_m: 1.10                     # UR5e reach + tool (bounds the tool speed of joint moves)
+  transfer_clearance_m: 0.10            # transfer 100 mm above the tallest object
+  first_layouts_speed_factor: 0.5       # first 2 layouts at half speed
+  confirm_first_layouts: 2              # and every transfer confirmed by the operator
+
+gripper:
+  type: robotiq_2f140_xmlrpc            # Robotiq URCap XML-RPC interface (127.0.0.1:63353 on the controller)
+  slave_id: 9
+  speed_pct: 50
+  force_pct: 30                         # TRY OUT: a force that does not dent the object
+  open_pct: 0
+  close_pct: 100
+  max_opening_m: 0.14                   # CONFIRM: width of the open gripper (at open_pct)
+  closing_axis_deg: 0                   # CONFIRM: at rotation 0 the fingers close along the robot x axis (0) / y (90)
+  finger_thickness_m: 0.02              # MEASURE: finger thickness in the closing direction
+  finger_width_m: 0.04                  # MEASURE: finger width across
+  finger_length_m: 0.06                 # MEASURE: from the TCP to the bottom of the gripper body
+  body_radius_m: 0.09
+
+objects:                                # FILL IN after choosing them: matte, coloured, standing, up to 80 mm wide, no ball
+  - id: obj1
+    name: null                          # English description for the model query, e.g. "red box"
+    shape: box                          # box | cylinder
+    size_m: null                        # box: [width, depth] (longer side first); cylinder: [diameter]
+    height_m: null                      # measure with a calliper/ruler
+    grasp_height_m: null                # grasp height above the table (TCP), typically half the height, >= 0.015
+    random_yaw: true
+  - id: obj2
+    name: null
+    shape: cylinder
+    size_m: null
+    height_m: null
+    grasp_height_m: null
+    random_yaw: false
+  - id: obj3
+    name: null
+    shape: box
+    size_m: null
+    height_m: null
+    grasp_height_m: null
+    random_yaw: true
+
+parking:
+  slots_xy_m: []                        # FILL IN: parking place OUTSIDE THE CAMERA VIEW on the same table, e.g. [[0.20, -0.45]]
+
+centering:
+  every_n_layouts: 10
+  insert_xy_m: null                     # FILL IN: mark on the table where the operator puts an object down at the start
+
+sampling:
+  seed: 20261023
+  min_separation_m: 0.10                # fixed decision of the plan: at least 100 mm
+
+sessions:                               # fixed counts of the protocol (docs/METHODOLOGY.md)
+  S1: {layouts: 50, absent: 10}
+  S2: {layouts: 10, absent: 0}
+  S3: {layouts: 40, absent: 10}
+
+camera:
+  type: oak                             # oak | opencv (another camera with fixed focus)
+  oak:
+    ip: null                            # camera IP, only if automatic discovery does not find it
+    rgb_socket: CAM_B
+    rgb_size: [1280, 800]
+    fps: 10
+    tof: true
+    tof_socket: CAM_A
+    align_depth: true
+    tof_config: {}                      # optional DepthAI ToFConfig attributes, e.g. {phaseUnwrappingLevel: 1}
+  opencv: {index: 0, width: 1920, height: 1080}
+  exposure_us: null                     # FILL IN after setting the lights (locks exposure); otherwise locked automatically
+  iso: null
+  white_balance_k: null
+
+intrinsics_file: null                   # empty = intrinsics from the OAK factory calibration; otherwise calib/intrinsics.py
+calibration_file: null                  # FILL IN after the calibration: data/calib_.../calibration.json

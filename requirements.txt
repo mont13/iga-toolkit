@@ -1,0 +1,8 @@
+# Core (lab PC and the synthetic demo): Python 3.10+
+numpy>=1.24
+scipy>=1.10
+opencv-python>=4.8      # GUI build needed for clicking during calibration (not opencv-python-headless)
+pyyaml>=6.0
+pillow>=9.0
+# Tests
+pytest>=7.0

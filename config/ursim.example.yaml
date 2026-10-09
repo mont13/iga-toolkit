@@ -1,0 +1,80 @@
+# Example configuration for tests against an isolated URSim container (UR e-Series simulator).
+# NOT for a physical robot. The offline tests (pytest) use this file with robot.transport overridden
+# to "mock", so the placeholder values below are never contacted by the tests.
+#
+# For the URSim runners in tests/ursim/, copy this file to config/ursim.yaml and fill robot.docker.*:
+# transport docker_exec reaches the simulator with `ssh <host> docker exec -i <container id> python3 relay`
+# (the container may run with network=none; the relay connects to 127.0.0.1 inside the container).
+# Before every new stream the container identity is checked against the pinned values below.
+session_root: runs/ursim
+
+robot:
+  transport: docker_exec
+  require_remote_control: false     # URSim answer is logged; the lab config requires Remote Control
+  model: UR3 (URSim e-Series 5.22)
+  # HOME used in the authors' URSim tests: TCP [0.35, 0, 0.24], tool down
+  home_q_rad: [0.3837804, -1.7143448, -1.7164159, -1.2816285, 1.5707963, -1.1870159]
+  # READY: TCP [0.34, 0, 0.27] tool down (numerical IK near HOME, UR3e nominal kinematics)
+  ready_q_rad: [0.395686, -1.643514, -1.651856, -1.417019, 1.570796, -1.17511]
+  kinematics: UR3e                  # URSim e-Series image started with ROBOT_MODEL=UR3
+  docker:
+    ssh: '<user>@<docker-host>'                     # FILL IN: key-based ssh to the Docker host (may be localhost)
+    container_id: '<64-hex id of the URSim container>'   # FILL IN: docker inspect --format '{{.Id}}' <name>
+    container_name: null                            # optional: container name (checked if given)
+    image: '<sha256:image id>'                      # FILL IN: docker inspect --format '{{.Image}}' <name>
+    owner_label: '<value of the container label iga.owner>'   # FILL IN: start the container with --label iga.owner=...
+    robot_model_env: ROBOT_MODEL=UR3
+    controller_sha256: null                         # optional: sha256 of /ursim/URControl inside the container
+
+tcp:
+  allow_zero_tcp: true              # URSim installation has identity TCP (flange)
+
+table:
+  z_m: 0.10                         # virtual table plane (as in the synthetic renderer)
+
+workspace:
+  x_m: [0.22, 0.46]
+  y_m: [-0.16, 0.16]
+  edge_margin_m: 0.03
+
+safety:
+  motion_box_m:
+    x: [0.08, 0.48]
+    y: [-0.30, 0.30]
+    z: [0.10, 0.40]
+  min_tcp_above_table_m: 0.010
+
+motion:
+  speed_mps: 0.20
+  speed_near_mps: 0.05
+  joint_speed_rad_s: 0.20
+  max_reach_m: 0.70                 # UR3 reach 0.5 m + margin
+
+gripper:
+  type: mock                        # no gripper in URSim; tests/ursim/run_ursim_gripper.py exercises the XML-RPC variant
+
+objects:
+  - {id: red_box, name: red box, shape: box, size_m: [0.040, 0.030], height_m: 0.045, grasp_height_m: 0.025,
+     random_yaw: true, color_bgr: [40, 40, 210]}
+  - {id: blue_can, name: blue can, shape: cylinder, size_m: [0.040], height_m: 0.040, grasp_height_m: 0.022,
+     random_yaw: false, color_bgr: [200, 80, 30]}
+  - {id: green_cube, name: green cube, shape: box, size_m: [0.035, 0.035], height_m: 0.035, grasp_height_m: 0.020,
+     random_yaw: true, color_bgr: [60, 170, 40]}
+
+parking:
+  slots_xy_m: [[0.12, -0.26], [0.10, -0.20]]   # outside the synthetic camera view (checked by the planner)
+
+centering:
+  every_n_layouts: 10
+  insert_xy_m: [0.34, 0.0]
+
+camera:
+  type: synthetic
+  synthetic:
+    size: [1280, 800]
+    f_px: 1300
+    origin_m: [0.33, -0.50, 0.34]     # ~26 deg elevation: low enough for partial occlusion of 35-45 mm objects
+    aim_m: [0.33, 0.0, 0.10]
+
+sessions:
+  T1: {layouts: 5, absent: 1}

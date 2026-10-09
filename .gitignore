@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+runs/
+*.egg-info/
+# filled-in configurations (robot address, poses) stay local
+config/lab.yaml
+config/ursim.yaml

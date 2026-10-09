@@ -1,0 +1,5 @@
+# Zero-shot detector reference (eval/zero_shot.py) and the synthetic demo (examples/); CPU is enough.
+# Install the CPU build of torch first, it is much smaller than the default CUDA build:
+#   pip install torch --index-url https://download.pytorch.org/whl/cpu
+torch>=2.2
+transformers>=4.45

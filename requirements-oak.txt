@@ -1,0 +1,2 @@
+# OAK-D SR PoE camera (lab PC only): DepthAI v3
+depthai>=3.0
