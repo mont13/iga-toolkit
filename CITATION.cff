@@ -26,11 +26,15 @@ authors:
   - family-names: Jaroš
     given-names: Miroslav
     affiliation: "Mendel University in Brno, Faculty of Business and Economics"
+    orcid: "https://orcid.org/0009-0002-1021-1023"
   - family-names: Pitner
     given-names: Tomáš
     affiliation: "Mendel University in Brno, Faculty of Business and Economics"
+    orcid: "https://orcid.org/0000-0002-2933-2290"
   - family-names: Hejčík
     given-names: Viktor
+    affiliation: "Mendel University in Brno, Faculty of Business and Economics"
+    orcid: "https://orcid.org/0009-0002-0654-0078"
 contact:
   - family-names: Jaroš
     given-names: Miroslav

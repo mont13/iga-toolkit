@@ -1,6 +1,6 @@
 # iga-toolkit
 
-Version 1.0.0 · License: MIT (proposed) · Project IGA26-PEF-DP-009, Faculty of Business and Economics,
+Version 1.0.0 · License: MIT · Project IGA26-PEF-DP-009, Faculty of Business and Economics,
 Mendel University in Brno
 
 Tools for a small, repeatable "before and after" study of robot targeting from a single camera image:
@@ -312,7 +312,7 @@ What was run by the authors before this release (run logs are not part of the re
 
 Please cite the software with the metadata in [CITATION.cff](CITATION.cff).
 
-License: MIT (proposed), see [LICENSE](LICENSE).
+License: MIT, see [LICENSE](LICENSE).
 
 This work was supported by the Internal Grant Agency of the Faculty of Business and Economics, Mendel
 University in Brno, project IGA26-PEF-DP-009.
