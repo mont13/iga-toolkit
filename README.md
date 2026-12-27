@@ -1,6 +1,6 @@
 # iga-toolkit
 
-Version 1.0.0 · License: MIT · Project IGA26-PEF-DP-009, Faculty of Business and Economics,
+Version 1.0.1 · License: MIT · Project IGA26-PEF-DP-009, Faculty of Business and Economics,
 Mendel University in Brno
 
 Tools for a small, repeatable "before and after" study of robot targeting from a single camera image:
@@ -18,9 +18,10 @@ Tools for a small, repeatable "before and after" study of robot targeting from a
 
 The procedure is described in [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
-**Status: tested in the UR controller simulator (URSim e-Series 5.22, UR3 model) and on synthetic images
-only. Nothing in this repository has been run on a physical robot, a physical gripper or an OAK camera.**
-See [Limitations](#limitations).
+**Status: the calibration, collection and approach programs were tested only in the UR controller simulator
+(URSim e-Series 5.22, UR3 model) and on synthetic images. On a physical robot only the arm interface has
+been used: a separate laboratory application moved a UR5e through `robot/ur_backend.py` and `robot/rtde.py`
+on 13 November 2026.** See [Verification](#verification) and [Limitations](#limitations).
 
 ## Contents
 
@@ -243,7 +244,7 @@ the gripper is a mock and the camera a synthetic renderer of virtual objects.
 
 ## Verification
 
-What was run by the authors before this release (run logs are not part of the repository):
+What was run by the author before this release (run logs are not part of the repository):
 
 * **Offline tests** of the toolkit before `train/` was added: 109 passed, 1 expected failure (Python 3.12,
   NumPy 2.5, OpenCV 5.0); an earlier state on Python 3.10 / NumPy 1.21 / OpenCV 4.5.4: 96 passed,
@@ -258,7 +259,9 @@ What was run by the authors before this release (run logs are not part of the re
 * **Fine-tuning code** (`train/`): unit tests without a model, including a session split into two folders;
   the whole path (check, OWLv2 threshold, selection, training, answers, response time, evaluation,
   report) with a tiny random Qwen2.5-VL on CPU (`tests/train_smoke.py`) on a small synthetic dataset in
-  the lab format; S3 was opened only after the selection. Not yet run with the real model on a GPU.
+  the lab format; S3 was opened only after the selection. `train/pipeline.py` has not yet been run with
+  the real model on a GPU. The training module `train/lora.py` has: in October 2026 a separate script
+  called it unmodified to fine-tune Qwen2.5-VL-3B-Instruct on 64 scenes from a robot cell.
 * **URSim** (isolated container, e-Series image with the UR3 model, PolyScope 5.22.2):
   * calibration + 5 autonomous layouts (insertion with centering, normal, absent object, occlusion):
     calibration RMS 0.25 px, check points 0.05 and 0.31 mm; 164 motions, 152 linear (at most 0.200 m/s)
@@ -275,12 +278,22 @@ What was run by the authors before this release (run logs are not part of the re
   * fallback mode (objects placed by a simulated operator with 3 mm / 3 deg error, measured with the
     pointer): calibration passed, 3/3 layouts, 8 touches, centres at most 0.50 mm (median 0.41 mm) from
     the truth; an answer equal to the label gave median error 0.28 mm.
+* **Arm interface on a physical UR5e** (13 November 2026): a separate laboratory application, not part of
+  this repository, moved the arm through `robot/ur_backend.py` and `robot/rtde.py` (bit-identical to
+  version 1.0.0), with the connection and configuration modules from `common/`. Targets came from the
+  answers of a fine-tuned model and the application's own calibration. Speed was 0.03 m/s and the operator
+  confirmed every motion. Of 25 approaches started, 24 ended above the correct object according to the
+  operator and 1 stopped because the arm was still settling; 5 more paths were rejected in planning,
+  before any motion. The gripper was not commanded and no grasp was attempted. This does not verify
+  `calib/`, `collect/scene_maker.py` or `robot/approach.py`.
 
 ## Limitations
 
-* **Never run on a physical robot, gripper or camera.** Not verified: DepthAI v3 calls on a real
-  OAK-D SR PoE (tested against a fake module only), the Robotiq URCap XML-RPC methods on a real robot,
-  Remote Control mode (URSim reports it as off), clicking in the OpenCV window. The first real run must be
+* **The calibration, collection and approach programs have never been run on a physical robot.** Only the
+  arm interface has (see Verification). Not verified: the released `capture/cameras.py` on a real
+  OAK-D SR PoE (tested against a fake module only; the laboratory used a locally modified copy), the
+  Robotiq URCap XML-RPC methods of this release on a real robot, the Remote Control check of these programs
+  (URSim reports it as off), clicking in the OpenCV window. The first real run of these programs must be
   done by a person at the robot, slowly, with one object.
 * The simulator tests used the **UR3** model (URSim e-Series image) while the intended lab robot is a
   **UR5e**; the UR5e kinematics and reach were not checked on a real robot (a forward-kinematics check after
@@ -293,9 +306,9 @@ What was run by the authors before this release (run logs are not part of the re
   accuracy (see Verification).
 * In the fallback mode (objects placed by hand) the robot approach cannot be run, because rebuilding a
   stored layout needs the gripper.
-* The fine-tuning path (`train/`) has been run end to end only with a tiny random Qwen2.5-VL model on CPU
-  (`tests/train_smoke.py`); it has not yet been run with the real model on a GPU, so no fine-tuning results
-  are part of this release.
+* The whole fine-tuning path (`train/pipeline.py`) has been run end to end only with a tiny random
+  Qwen2.5-VL model on CPU (`tests/train_smoke.py`). With the real model on a GPU only the training module
+  `train/lora.py` has been used, from a separate script. No fine-tuning results are part of this release.
 * The synthetic renderer draws three fixed objects (red sphere, blue cube, green cylinder) on a flat
   background; the renders of the original experiments used private room photographs that are not
   included.
@@ -315,4 +328,5 @@ Please cite the software with the metadata in [CITATION.cff](CITATION.cff).
 License: MIT, see [LICENSE](LICENSE).
 
 This work was supported by the Internal Grant Agency of the Faculty of Business and Economics, Mendel
-University in Brno, project IGA26-PEF-DP-009.
+University in Brno, project IGA26-PEF-DP-009. Computational resources were provided by the e-INFRA CZ
+project (ID:90254), supported by the Ministry of Education, Youth and Sports of the Czech Republic.

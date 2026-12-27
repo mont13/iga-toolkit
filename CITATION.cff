@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata from this file."
 type: software
 title: "iga-toolkit: robot-collected small datasets and before/after evaluation of vision models for robot targeting"
-version: 1.0.0
+version: 1.0.1
 license: MIT
 abstract: >-
   Tools for collecting a small real-world dataset with a UR robot that places the objects itself, so the
@@ -12,8 +12,10 @@ abstract: >-
   intervals over layouts; LoRA fine-tuning of Qwen2.5-VL-3B-Instruct; robot approach above the object
   from a model answer; and a synthetic renderer with a known camera. Developed in project
   IGA26-PEF-DP-009 of the Internal Grant Agency of the Faculty of Business and Economics, Mendel
-  University in Brno. Tested in the UR controller simulator and on synthetic images; not yet run on a
-  physical robot.
+  University in Brno. Computational resources were provided by the e-INFRA CZ project (ID:90254). The
+  calibration, collection and approach programs were tested in the UR controller simulator and on
+  synthetic images; on a physical robot (UR5e) only the arm interface has been used, by a separate
+  laboratory application.
 keywords:
   - robotics
   - vision-language models
@@ -27,14 +29,6 @@ authors:
     given-names: Miroslav
     affiliation: "Mendel University in Brno, Faculty of Business and Economics"
     orcid: "https://orcid.org/0009-0002-1021-1023"
-  - family-names: Pitner
-    given-names: Tomáš
-    affiliation: "Mendel University in Brno, Faculty of Business and Economics"
-    orcid: "https://orcid.org/0000-0002-2933-2290"
-  - family-names: Hejčík
-    given-names: Viktor
-    affiliation: "Mendel University in Brno, Faculty of Business and Economics"
-    orcid: "https://orcid.org/0009-0002-0654-0078"
 contact:
   - family-names: Jaroš
     given-names: Miroslav

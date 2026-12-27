@@ -9,7 +9,8 @@ project IGA26-PEF-DP-009, written before any real data were collected (Czech ori
 validity of its answer (%), response time (s) and position error (mm)?
 
 **Status.** The procedure has been run in the UR controller simulator (URSim) and on synthetic images. It
-has not yet been run on a physical robot.
+has not yet been run as a whole on a physical robot; only the arm interface has been used there, by a
+separate laboratory application (see Verification in the [README](../README.md)).
 
 ## 1. Principle
 
